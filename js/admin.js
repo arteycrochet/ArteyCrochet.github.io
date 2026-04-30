@@ -18,6 +18,7 @@ const statusEl = document.getElementById('admin-status');
 
 let selectedImageFromCatalog = null; // para nuevo producto
 let imagePickerCallback = null; // callback al abrir el picker
+let linkPreviewTimer = null;
 
 let productsCache = [];
 
@@ -77,6 +78,39 @@ imageInput.addEventListener('change', () => {
     preview.style.display = 'none';
   }
 });
+
+// Previsualizar la imagen cuando el usuario introduce una URL
+if (linkInput) {
+  linkInput.addEventListener('input', () => {
+    clearTimeout(linkPreviewTimer);
+    linkPreviewTimer = setTimeout(() => {
+      const val = (linkInput.value || '').trim();
+      if (!val) {
+        preview.src = '';
+        preview.style.display = 'none';
+        return;
+      }
+      // si se pega una URL, descartamos archivo local y selección del catálogo
+      try { imageInput.value = ''; } catch (e) { /* ignore */ }
+      selectedImageFromCatalog = null;
+
+      let abs;
+      try { abs = new URL(val, location.href).href; } catch (e) { abs = val; }
+
+      const tester = new Image();
+      tester.onload = () => {
+        preview.src = abs;
+        preview.style.display = 'block';
+      };
+      tester.onerror = () => {
+        preview.src = '';
+        preview.style.display = 'none';
+        showStatus('No se pudo cargar la imagen desde la URL', { type: 'error', details: 'Comprueba la URL o que el recurso permita CORS.', autoHide: true });
+      };
+      tester.src = abs;
+    }, 450);
+  });
+}
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -331,6 +365,26 @@ function openInlineEditor(cardEl, product) {
         if (linkField) linkField.value = abs;
         if (img) { img.src = abs; img.style.display = 'block'; }
       });
+    });
+  }
+
+  // Previsualizar la URL en el editor inline mientras el usuario escribe (debounce)
+  const linkField = cardEl.querySelector('input[name="imageLink"]');
+  if (linkField) {
+    let inlineLinkTimer = null;
+    linkField.addEventListener('input', () => {
+      clearTimeout(inlineLinkTimer);
+      inlineLinkTimer = setTimeout(() => {
+        const v = (linkField.value || '').trim();
+        const img = cardEl.querySelector('.edit-preview');
+        if (!v) { if (img) img.style.display = 'none'; return; }
+        let abs;
+        try { abs = new URL(v, location.href).href; } catch (e) { abs = v; }
+        const tester = new Image();
+        tester.onload = () => { if (img) { img.src = abs; img.style.display = 'block'; } };
+        tester.onerror = () => { if (img) img.style.display = 'none'; console.warn('No se pudo cargar la imagen (inline):', v); };
+        tester.src = abs;
+      }, 350);
     });
   }
 
