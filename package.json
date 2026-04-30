@@ -1,0 +1,8 @@
+{
+  "name": "arteycrochet-site",
+  "version": "1.0.0",
+  "description": "Sitio estático para Arte y Crochet",
+  "scripts": {
+    "generate-catalog-manifest": "node scripts/generate-catalog-manifest.js"
+  }
+}

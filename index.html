@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Arte y Crochet — Amigurumis y Arte Hecho a Mano</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;600;700&family=Nunito:wght@300;400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="logo" href="#">🧸 Arte y Crochet</a>
+      <nav class="nav">
+        <a href="#productos">Tienda</a>
+        <a href="#sobre">Sobre</a>
+        <a href="#contacto">Contacto</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container">
+        <div class="hero-card">
+          <div class="hero-art">
+            <svg width="120" height="120" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+              <g fill="none" stroke="#FF9F6B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="32" cy="32" r="14" fill="#FFEEDD"/>
+                <path d="M19 25c6 0 8 6 13 6s9-6 14-6" stroke="#6BE7C4"/>
+                <path d="M22 39c6-2 9-6 18-6" stroke="#89CFF0"/>
+              </g>
+            </svg>
+          </div>
+          <div class="hero-content">
+            <h1>Creaciones que abrazan</h1>
+            <p class="lead">Amigurumis y arte tejidos con cariño. Regalos perfectos para sonreír.</p>
+            <div class="hero-actions">
+              <button class="btn primary open-catalog" type="button">Ver productos adorables</button>
+              <a class="btn secondary" href="#contacto">Pedir personalizado</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="productos" class="productos container">
+      <h2>Productos que enamoran</h2>
+      <div id="productos-grid" class="grid">
+        <article class="card">
+          <button class="heart" aria-label="Favorito">♥</button>
+          <img src="https://via.placeholder.com/320x240?text=Amigurumi+Conejo" alt="Amigurumi Conejo">
+          <h3>Conejito Tejido</h3>
+          <p class="price">$35.00</p>
+          <button class="btn secondary">Ver detalles</button>
+        </article>
+        <article class="card">
+          <button class="heart" aria-label="Favorito">♥</button>
+          <img src="https://via.placeholder.com/320x240?text=Amigurumi+Oso" alt="Amigurumi Oso">
+          <h3>Osito Abrazable</h3>
+          <p class="price">$42.00</p>
+          <button class="btn secondary">Ver detalles</button>
+        </article>
+        <article class="card">
+          <button class="heart" aria-label="Favorito">♥</button>
+          <img src="https://via.placeholder.com/320x240?text=Bolso+Tejido" alt="Bolso tejido">
+          <h3>Bolso Tejido</h3>
+          <p class="price">$28.00</p>
+          <button class="btn secondary">Ver detalles</button>
+        </article>
+      </div>
+    </section>
+
+    <section id="sobre" class="sobre container">
+      <h2>Sobre nosotros</h2>
+      <p>Somos un pequeño taller que convierte lana en piezas con personalidad. Cada pedido es hecho a mano con atención al detalle.</p>
+    </section>
+
+    <section id="contacto" class="contacto container">
+      <h2>Contacto</h2>
+      <p>¿Quieres un pedido hecho especialmente para alguien? Escríbenos y conversamos los detalles.</p>
+      <a class="btn tertiary" href="mailto:contacto@arteycrochet.example">contacto@arteycrochet.example</a>
+    </section>
+  </main>
+
+  <!-- Ventana modal del catálogo -->
+  <div id="catalog-modal" class="modal" aria-hidden="true" role="dialog" aria-labelledby="catalog-title">
+    <div class="modal-content">
+      <button class="modal-close" aria-label="Cerrar catálogo">×</button>
+      <h2 id="catalog-title">Catálogo</h2>
+      <div id="catalog-grid" class="grid catalog-grid"></div>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>© <span id="year"></span> Arte y Crochet — Hecho con cariño</p>
+      <p class="small">Listo para conectar con Firebase. <a href="https://firebase.google.com/" target="_blank" rel="noopener">Configurar Firebase</a></p>
+    </div>
+  </footer>
+
+  <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+
+  <script type="module">
+    import { initFirebase, loadProducts, subscribeProducts } from './js/firebase.js';
+
+    const productosGrid = document.getElementById('productos-grid');
+
+    function renderHome(products) {
+      if (!productosGrid) return;
+      productosGrid.innerHTML = '';
+      (products || []).forEach(p => {
+        const card = document.createElement('article');
+        card.className = 'card';
+        card.innerHTML = `
+          <button class="heart" aria-label="Favorito">♥</button>
+          <img src="${p.image || 'https://via.placeholder.com/320x240?text=Sin+imagen'}" alt="${p.name}">
+          <h3>${p.name}</h3>
+          <p class="price">${p.price ? '$' + p.price : ''}</p>
+          <button class="btn secondary">Ver detalles</button>
+        `;
+        productosGrid.appendChild(card);
+      });
+    }
+
+    (async () => {
+      const { db } = initFirebase();
+      if (db && subscribeProducts) {
+        subscribeProducts(db, (products) => renderHome(products));
+      } else {
+        try {
+          const products = await loadProducts((initFirebase()).db);
+          renderHome(products);
+        } catch (e) { console.warn('Firebase no configurado o fallo al cargar productos', e); }
+      }
+    })();
+  </script>
+  <script type="module" src="./js/catalog.js"></script>
+</body>
+</html>

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Catálogo — Arte y Crochet</title>
+  <link rel="stylesheet" href="../css/styles.css">
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;600;700&family=Nunito:wght@300;400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="logo" href="../index.html">🧸 Arte y Crochet</a>
+      <nav class="nav">
+        <a href="../index.html">Inicio</a>
+        <a href="../index.html#contacto">Contacto</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero" style="padding:28px 0;">
+      <h1>Catálogo completo</h1>
+      <p class="lead">Explora todas nuestras creaciones; haz clic para ver detalles o comprar.</p>
+    </section>
+
+    <section class="productos">
+      <div id="catalog-grid" class="grid catalog-grid"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p class="small">Volver a <a href="../index.html">inicio</a></p>
+    </div>
+  </footer>
+
+  <script type="module">
+    import { initFirebase, loadProducts, subscribeProducts } from '../js/firebase.js';
+
+    const grid = document.getElementById('catalog-grid');
+    function renderGrid(products) {
+      if (!grid) return;
+      grid.innerHTML = '';
+      if (!products || !products.length) {
+        grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;color:var(--muted)">No hay productos disponibles.</p>';
+        return;
+      }
+      products.forEach(p => {
+        const card = document.createElement('article');
+        card.className = 'card';
+        card.innerHTML = `
+          <img src="${p.image || 'https://via.placeholder.com/320x240?text=Sin+imagen'}" alt="${p.name}">
+          <h3>${p.name}</h3>
+          <p class="price">${p.price ? '$' + p.price : ''}</p>
+          <div style="display:flex;gap:8px;justify-content:center;margin-top:8px;">
+            <button class="btn secondary view" data-id="${p.id}">Ver</button>
+            <button class="btn primary buy" data-id="${p.id}">Comprar</button>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    (async () => {
+      const { db } = initFirebase();
+      if (db && subscribeProducts) {
+        subscribeProducts(db, (products) => renderGrid(products));
+      } else {
+        try {
+          const products = await loadProducts(db);
+          renderGrid(products);
+        } catch (err) {
+          console.error(err);
+          if (grid) grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;color:var(--muted)">Error al cargar productos.</p>';
+        }
+      }
+    })();
+
+    document.addEventListener('click', (e) => {
+      const view = e.target.closest('.view');
+      const buy = e.target.closest('.buy');
+      if (view) {
+        const id = view.dataset.id;
+        alert('Ver producto: ' + id);
+      }
+      if (buy) {
+        const id = buy.dataset.id;
+        alert('Comprar producto: ' + id);
+      }
+    });
+  </script>
+</body>
+</html>
