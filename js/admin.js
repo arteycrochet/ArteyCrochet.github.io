@@ -1,4 +1,5 @@
 import { initFirebase, loadProducts, addProduct, updateProduct, deleteProduct, uploadImage, subscribeProducts } from './firebase.js';
+import { resolveImageUrl } from './image-utils.js';
 
 const { app, db, storage } = initFirebase();
 
@@ -94,20 +95,18 @@ if (linkInput) {
       try { imageInput.value = ''; } catch (e) { /* ignore */ }
       selectedImageFromCatalog = null;
 
-      let abs;
-      try { abs = new URL(val, location.href).href; } catch (e) { abs = val; }
-
-      const tester = new Image();
-      tester.onload = () => {
-        preview.src = abs;
+      // Try to resolve the URL (handles Imgur page links and common variants)
+      try {
+        const resolved = await resolveImageUrl(val);
+        preview.src = resolved;
         preview.style.display = 'block';
-      };
-      tester.onerror = () => {
+        // normalize input to resolved absolute URL
+        linkInput.value = resolved;
+      } catch (e) {
         preview.src = '';
         preview.style.display = 'none';
         showStatus('No se pudo cargar la imagen desde la URL', { type: 'error', details: 'Comprueba la URL o que el recurso permita CORS.', autoHide: true });
-      };
-      tester.src = abs;
+      }
     }, 450);
   });
 }
@@ -378,12 +377,14 @@ function openInlineEditor(cardEl, product) {
         const v = (linkField.value || '').trim();
         const img = cardEl.querySelector('.edit-preview');
         if (!v) { if (img) img.style.display = 'none'; return; }
-        let abs;
-        try { abs = new URL(v, location.href).href; } catch (e) { abs = v; }
-        const tester = new Image();
-        tester.onload = () => { if (img) { img.src = abs; img.style.display = 'block'; } };
-        tester.onerror = () => { if (img) img.style.display = 'none'; console.warn('No se pudo cargar la imagen (inline):', v); };
-        tester.src = abs;
+        try {
+          const resolved = await resolveImageUrl(v);
+          if (img) { img.src = resolved; img.style.display = 'block'; }
+          linkField.value = resolved;
+        } catch (err) {
+          if (img) img.style.display = 'none';
+          console.warn('No se pudo cargar la imagen (inline):', v, err);
+        }
       }, 350);
     });
   }

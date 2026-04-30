@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Producto — Arte y Crochet</title>
+  <link rel="stylesheet" href="../css/styles.css">
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;600;700&family=Nunito:wght@300;400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="logo" href="../index.html">🧸 Arte y Crochet</a>
+      <nav class="nav">
+        <a href="../index.html">Inicio</a>
+        <a href="../pages/catalog.html">Catálogo</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="product-status" style="margin:12px 0;" aria-live="polite"></div>
+    <section id="product-area" class="product-area" style="display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start;">
+      <div class="product-media">
+        <img id="product-image" src="https://via.placeholder.com/560x420?text=Sin+imagen" alt="Imagen del producto" style="width:100%;border-radius:12px;">
+      </div>
+      <div class="product-info">
+        <h1 id="product-name">Cargando...</h1>
+        <p id="product-price" class="price"></p>
+        <p id="product-stock" class="small"></p>
+        <p id="product-desc" class="lead" style="margin-top:12px;"></p>
+
+        <div style="display:flex;gap:8px;align-items:center;margin-top:16px;">
+          <label style="display:flex;gap:8px;align-items:center;">Cantidad <input id="product-qty" type="number" value="1" min="1" style="width:80px;padding:6px;border-radius:6px;border:1px solid var(--muted);"></label>
+          <button id="add-to-cart" class="btn primary">Añadir al carrito</button>
+          <button id="favorite-btn" class="btn tertiary" aria-pressed="false">♡ Favorito</button>
+          <button id="share-btn" class="btn secondary">🔗 Compartir</button>
+        </div>
+
+        <p style="margin-top:12px;font-size:0.9rem;color:var(--muted);">Puedes volver al <a href="../pages/catalog.html">catálogo</a> o a la <a href="../index.html">inicio</a>.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container"><p class="small">© <span id="year"></span> Arte y Crochet</p></div>
+  </footer>
+
+  <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+  <script type="module">
+    import { initFirebase, getProduct } from '../js/firebase.js';
+    import { resolveImageUrl } from '../js/image-utils.js';
+
+    const statusEl = document.getElementById('product-status');
+    function showStatus(msg, { type = 'info', timeout = 2500 } = {}) {
+      if (!statusEl) return;
+      statusEl.textContent = msg;
+      statusEl.className = type === 'error' ? 'admin-status error' : 'admin-status success';
+      if (timeout) setTimeout(() => { statusEl.textContent = ''; statusEl.className = ''; }, timeout);
+    }
+
+    function getQueryParam(name) {
+      return new URLSearchParams(location.search).get(name);
+    }
+
+    function getCart() {
+      try { return JSON.parse(localStorage.getItem('cart') || '[]'); } catch (e) { return []; }
+    }
+    function saveCart(cart) { localStorage.setItem('cart', JSON.stringify(cart)); }
+    function addToCartItem(item, qty = 1) {
+      const cart = getCart();
+      const existing = cart.find(i => i.id === item.id);
+      if (existing) existing.qty = Math.min((existing.qty || 0) + qty, 999);
+      else cart.push({ id: item.id, name: item.name, price: item.price, image: item.image, qty });
+      saveCart(cart);
+      showStatus('Producto añadido al carrito', { type: 'success' });
+    }
+
+    function getFavorites() {
+      try { return JSON.parse(localStorage.getItem('favorites') || '[]'); } catch (e) { return []; }
+    }
+    function saveFavorites(f) { localStorage.setItem('favorites', JSON.stringify(f)); }
+
+    async function init() {
+      const id = getQueryParam('id');
+      if (!id) { showStatus('ID de producto no especificado', { type: 'error', timeout: 0 }); return; }
+      const { db } = initFirebase();
+      if (!db) { showStatus('Firebase no configurado. Comprueba js/firebase.js', { type: 'error', timeout: 0 }); return; }
+      try {
+        const p = await getProduct(db, id);
+        if (!p) { showStatus('Producto no encontrado', { type: 'error', timeout: 0 }); return; }
+        document.getElementById('product-name').textContent = p.name || '';
+        document.getElementById('product-price').textContent = p.price ? ('$' + p.price) : '';
+        document.getElementById('product-desc').textContent = p.description || '';
+        document.getElementById('product-stock').textContent = (typeof p.stock !== 'undefined') ? ('Stock: ' + p.stock) : '';
+        try {
+          const resolved = await resolveImageUrl(p.image || '');
+          document.getElementById('product-image').src = resolved;
+        } catch (e) {
+          document.getElementById('product-image').src = p.image || 'https://via.placeholder.com/560x420?text=Sin+imagen';
+        }
+
+        const favBtn = document.getElementById('favorite-btn');
+        const favs = getFavorites();
+        const isFav = favs.includes(p.id);
+        favBtn.textContent = isFav ? '♥ Favorito' : '♡ Favorito';
+        favBtn.setAttribute('aria-pressed', isFav ? 'true' : 'false');
+        favBtn.addEventListener('click', () => {
+          const f = getFavorites();
+          const idx = f.indexOf(p.id);
+          if (idx >= 0) { f.splice(idx, 1); favBtn.textContent = '♡ Favorito'; favBtn.setAttribute('aria-pressed', 'false'); }
+          else { f.push(p.id); favBtn.textContent = '♥ Favorito'; favBtn.setAttribute('aria-pressed', 'true'); }
+          saveFavorites(f);
+        });
+
+        document.getElementById('add-to-cart').addEventListener('click', () => {
+          const qty = Math.max(1, parseInt(document.getElementById('product-qty').value || '1', 10));
+          addToCartItem(p, qty);
+        });
+
+        document.getElementById('share-btn').addEventListener('click', async () => {
+          const url = location.href;
+          if (navigator.share) {
+            try { await navigator.share({ title: p.name, text: p.description || '', url }); showStatus('Compartido', { type: 'success' }); }
+            catch (e) { showStatus('No se pudo compartir', { type: 'error' }); }
+          } else if (navigator.clipboard) {
+            try { await navigator.clipboard.writeText(url); showStatus('Enlace copiado al portapapeles', { type: 'success' }); }
+            catch (e) { showStatus('No se pudo copiar el enlace', { type: 'error' }); }
+          } else {
+            // Fallback: seleccionar y copiar
+            const inp = document.createElement('input'); document.body.appendChild(inp); inp.value = url; inp.select(); document.execCommand('copy'); inp.remove(); showStatus('Enlace copiado', { type: 'success' });
+          }
+        });
+
+      } catch (err) {
+        console.error(err);
+        showStatus('Error cargando producto', { type: 'error', timeout: 0 });
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

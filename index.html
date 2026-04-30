@@ -95,7 +95,6 @@
   <footer class="site-footer">
     <div class="container">
       <p>© <span id="year"></span> Arte y Crochet — Hecho con cariño</p>
-      <p class="small">Listo para conectar con Firebase. <a href="https://firebase.google.com/" target="_blank" rel="noopener">Configurar Firebase</a></p>
     </div>
   </footer>
 
@@ -103,23 +102,24 @@
 
   <script type="module">
     import { initFirebase, loadProducts, subscribeProducts } from './js/firebase.js';
+    import { resolveImageUrl } from './js/image-utils.js';
 
     const productosGrid = document.getElementById('productos-grid');
 
     function renderHome(products) {
       if (!productosGrid) return;
       productosGrid.innerHTML = '';
-      (products || []).forEach(p => {
+      (products || []).forEach(async (p) => {
         const card = document.createElement('article');
         card.className = 'card';
-        card.innerHTML = `
-          <button class="heart" aria-label="Favorito">♥</button>
-          <img src="${p.image || 'https://via.placeholder.com/320x240?text=Sin+imagen'}" alt="${p.name}">
-          <h3>${p.name}</h3>
-          <p class="price">${p.price ? '$' + p.price : ''}</p>
-          <button class="btn secondary">Ver detalles</button>
-        `;
+        const heart = document.createElement('button'); heart.className = 'heart'; heart.setAttribute('aria-label','Favorito'); heart.textContent = '♥';
+        const img = document.createElement('img'); img.alt = p.name || ''; img.src = 'https://via.placeholder.com/320x240?text=Cargando...';
+        const h3 = document.createElement('h3'); h3.textContent = p.name || '';
+        const price = document.createElement('p'); price.className = 'price'; price.textContent = p.price ? '$' + p.price : '';
+        const viewBtn = document.createElement('button'); viewBtn.className = 'btn secondary view'; viewBtn.type='button'; viewBtn.dataset.id = p.id; viewBtn.textContent = 'Ver detalles';
+        card.appendChild(heart); card.appendChild(img); card.appendChild(h3); card.appendChild(price); card.appendChild(viewBtn);
         productosGrid.appendChild(card);
+        try { const resolved = await resolveImageUrl(p.image || ''); img.src = resolved; } catch (e) { img.src = p.image || 'https://via.placeholder.com/320x240?text=Sin+imagen'; }
       });
     }
 
@@ -134,6 +134,15 @@
         } catch (e) { console.warn('Firebase no configurado o fallo al cargar productos', e); }
       }
     })();
+    
+    document.addEventListener('click', (e) => {
+      const view = e.target.closest('.view');
+      if (view) {
+        const id = view.dataset.id;
+        const url = new URL(location.href);
+        location.href = url.origin + '/pages/product.html?id=' + encodeURIComponent(id);
+      }
+    });
   </script>
   <script type="module" src="./js/catalog.js"></script>
 </body>
